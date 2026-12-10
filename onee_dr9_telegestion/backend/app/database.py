@@ -293,6 +293,40 @@ def init_db():
     );
     """)
 
+    # 15. Demandes de devis en ligne (formulaire public)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS devis_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reference TEXT UNIQUE,
+        created_at TEXT NOT NULL,
+        nom TEXT NOT NULL,
+        societe TEXT,
+        email TEXT NOT NULL,
+        telephone TEXT,
+        objet TEXT NOT NULL,
+        secteur TEXT,
+        description TEXT NOT NULL,
+        ip_address TEXT,
+        statut TEXT DEFAULT 'NOUVEAU',           -- 'NOUVEAU', 'TRAITE'
+        email_status TEXT DEFAULT 'EN_ATTENTE',  -- 'EN_ATTENTE', 'ENVOYE', 'ECHEC'
+        email_error TEXT
+    );
+    """)
+
+    # 16. Journal des e-mails émis (sur le modèle de sms_logs)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS email_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp TEXT NOT NULL,
+        devis_id INTEGER,
+        recipient TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        kind TEXT NOT NULL,                      -- 'NOTIFICATION', 'ACCUSE_RECEPTION'
+        status TEXT NOT NULL,                    -- 'ENVOYE', 'ECHEC'
+        error TEXT
+    );
+    """)
+
     conn.commit()
     conn.close()
 

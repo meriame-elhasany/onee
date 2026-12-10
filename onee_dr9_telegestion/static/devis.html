@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demande de devis - ONEE Branche Eau DR9</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    body { background: var(--bg-primary); color: var(--text-main); font-family: var(--font-family); margin: 0; }
+    .devis-wrap { max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    .devis-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .devis-head h1 { font-size: 22px; margin: 0; }
+    .devis-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
+    .devis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    @media (max-width: 600px) { .devis-grid { grid-template-columns: 1fr; } }
+    .form-group label .req { color: var(--danger); }
+    .field-error { color: var(--danger); font-size: 12px; margin-top: 4px; }
+    .form-input[aria-invalid="true"] { border-color: var(--danger); }
+    textarea.form-input { min-height: 140px; resize: vertical; font-family: inherit; }
+    .consent { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); }
+    .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+    .devis-alert { padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+    .devis-alert.ok { background: rgba(16, 185, 129, .12); border: 1px solid var(--success); }
+    .devis-alert.ko { background: rgba(239, 68, 68, .10); border: 1px solid var(--danger); }
+    .devis-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .devis-actions .btn { padding: 10px 22px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main class="devis-wrap">
+    <header class="devis-head">
+      <div class="logo-badge">ONEE</div>
+      <div>
+        <h1>Demande de devis en ligne</h1>
+        <p>Branche Eau · Direction Régionale DR9 Tanger - Tétouan - Al Hoceima</p>
+      </div>
+    </header>
+
+    <div id="devis-alert" class="devis-alert" role="status" aria-live="polite" hidden></div>
+
+    <form id="devis-form" class="card" novalidate>
+      <div class="devis-grid">
+        <div class="form-group">
+          <label for="nom">Nom et prénom <span class="req">*</span></label>
+          <input id="nom" name="nom" class="form-input" required minlength="2" maxlength="120" autocomplete="name">
+          <div class="field-error" data-error-for="nom"></div>
+        </div>
+        <div class="form-group">
+          <label for="societe">Société / organisme</label>
+          <input id="societe" name="societe" class="form-input" maxlength="160" autocomplete="organization">
+          <div class="field-error" data-error-for="societe"></div>
+        </div>
+        <div class="form-group">
+          <label for="email">E-mail <span class="req">*</span></label>
+          <input id="email" name="email" type="email" class="form-input" required maxlength="254" autocomplete="email">
+          <div class="field-error" data-error-for="email"></div>
+        </div>
+        <div class="form-group">
+          <label for="telephone">Téléphone</label>
+          <input id="telephone" name="telephone" type="tel" class="form-input" maxlength="25"
+                 pattern="[+0-9 ().\-]{6,25}" autocomplete="tel" placeholder="+212 6 ..">
+          <div class="field-error" data-error-for="telephone"></div>
+        </div>
+        <div class="form-group">
+          <label for="objet">Objet de la demande <span class="req">*</span></label>
+          <input id="objet" name="objet" class="form-input" required minlength="3" maxlength="150"
+                 placeholder="Ex. : installation de dataloggers">
+          <div class="field-error" data-error-for="objet"></div>
+        </div>
+        <div class="form-group">
+          <label for="secteur">Secteur / site concerné</label>
+          <select id="secteur" name="secteur" class="form-input">
+            <option value="">— Non précisé —</option>
+            <option>DR9 Tanger (Central)</option>
+            <option>Secteur Tanger</option>
+            <option>Secteur Tétouan</option>
+            <option>Secteur Larache</option>
+            <option>Secteur Al Hoceima</option>
+          </select>
+          <div class="field-error" data-error-for="secteur"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="description">Description du besoin <span class="req">*</span></label>
+        <textarea id="description" name="description" class="form-input" required minlength="10" maxlength="5000"
+                  placeholder="Quantités, sites, délais souhaités…"></textarea>
+        <div class="field-error" data-error-for="description"></div>
+      </div>
+
+      <!-- Champ piège anti-robots : laisser vide -->
+      <div class="hp" aria-hidden="true">
+        <label for="site_web">Site web</label>
+        <input id="site_web" name="site_web" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="form-group">
+        <label class="consent">
+          <input type="checkbox" id="consentement" name="consentement" required>
+          <span>J'accepte que les informations saisies soient utilisées par l'ONEE pour traiter ma demande de devis,
+            conformément à la loi 09-08 relative à la protection des données personnelles. <span class="req">*</span></span>
+        </label>
+        <div class="field-error" data-error-for="consentement"></div>
+      </div>
+
+      <div class="devis-actions">
+        <button type="submit" id="devis-submit" class="btn btn-primary">Envoyer la demande</button>
+      </div>
+    </form>
+  </main>
+  <script src="/static/js/devis.js"></script>
+</body>
+</html>

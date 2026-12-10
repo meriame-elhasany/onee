@@ -101,6 +101,21 @@ class Settings(BaseSettings):
     MAX_LOGIN_ATTEMPTS: int = 5
     LOCKOUT_DURATION_MINUTES: int = 15
 
+    # Formulaire de devis en ligne & notification e-mail
+    # Valeurs lues depuis l'environnement : aucun secret SMTP dans le code.
+    # SMTP_HOST vide => pilote console (aucun envoi réel, journalisation seule).
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "")
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: str = os.getenv("SMTP_USER", "")
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    SMTP_STARTTLS: bool = os.getenv("SMTP_STARTTLS", "true").lower() in ("1", "true", "yes", "oui")
+    SMTP_TIMEOUT_SECONDS: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "10"))
+    DEVIS_FROM: str = os.getenv("DEVIS_FROM", "devis-noreply@onee.local")
+    DEVIS_TO: str = os.getenv("DEVIS_TO", "devis@onee.local")
+    DEVIS_ACCUSE_RECEPTION: bool = os.getenv("DEVIS_ACCUSE_RECEPTION", "false").lower() in ("1", "true", "yes", "oui")
+    DEVIS_RATE_LIMIT: int = int(os.getenv("DEVIS_RATE_LIMIT", "5"))
+    DEVIS_RATE_WINDOW_SECONDS: int = int(os.getenv("DEVIS_RATE_WINDOW_SECONDS", "600"))
+
     # Chemins de données
     BASE_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATABASE_URL: str = "sqlite:///./onee_dr9_scada.db"

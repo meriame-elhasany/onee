@@ -30,7 +30,8 @@ from backend.app.routers import (
     equipements_gmao,
     marche_contrat,
     gouvernance,
-    simulateur
+    simulateur,
+    devis
 )
 
 # Tâche d'arrière-plan simulant l'émission continue des dataloggers (Section 8 CPS)
@@ -144,6 +145,7 @@ app.include_router(equipements_gmao.router)
 app.include_router(marche_contrat.router)
 app.include_router(gouvernance.router)
 app.include_router(simulateur.router)
+app.include_router(devis.router)
 
 # Montage des fichiers statiques locaux (aucun appel externe)
 STATIC_DIR = os.path.join(os.path.dirname(settings.BASE_DIR), "static")
@@ -156,6 +158,14 @@ def serve_home():
     if os.path.exists(index_path):
         return FileResponse(index_path)
     return HTMLResponse("<h2>Plateforme ONEE DR9 active. Fichiers statiques en cours de génération...</h2>")
+
+@app.get("/devis")
+def serve_devis_form():
+    """Page publique du formulaire de demande de devis."""
+    devis_path = os.path.join(STATIC_DIR, "devis.html")
+    if os.path.exists(devis_path):
+        return FileResponse(devis_path)
+    return HTMLResponse("<h2>Formulaire de devis indisponible.</h2>", status_code=503)
 
 @app.get("/api/health")
 def health_check():
