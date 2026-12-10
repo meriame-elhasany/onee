@@ -195,4 +195,17 @@ python -m pytest backend/app/tests -q
 - `POST /api/devis/{id}/renvoyer-email` : renvoi de la notification
 - `POST /api/devis/{id}/traiter` : marquer la demande comme traitée
 
+### Tests de bout en bout (navigateur + e-mail réel)
+La suite Playwright `e2e/` démarre un serveur SMTP de test (`e2e/smtp_sink.py`, bibliothèque standard Python) et l'application sur une base SQLite jetable (`ONEE_DB_FILE`). Elle vérifie notamment :
+- un visiteur remplit le formulaire, voit sa référence, et le service reçoit l'e-mail complet (avec l'accusé de réception au visiteur) ;
+- une panne SMTP ne fait perdre aucune demande, et l'e-mail peut être renvoyé ;
+- les erreurs de saisie, le champ piège anti-robots, l'échappement HTML et l'affichage mobile.
+```bash
+cd e2e
+npm install
+npx playwright install chromium
+npx playwright test
+```
+Variables optionnelles : `PYTHON` (interpréteur, `python3` par défaut), `E2E_APP_PORT` (8010), `E2E_SMTP_PORT` (2525), `E2E_SINK_API_PORT` (2526).
+
 Preuves de développement piloté par les tests : [docs/tdd/formulaire-devis.tdd.md](docs/tdd/formulaire-devis.tdd.md).

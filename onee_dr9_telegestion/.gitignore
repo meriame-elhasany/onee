@@ -12,3 +12,8 @@ certs/*.crt
 certs/*.key
 data/
 backups/
+# Tests de bout en bout
+e2e/node_modules/
+e2e/.tmp/
+e2e/test-results/
+e2e/playwright-report/

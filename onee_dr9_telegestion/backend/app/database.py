@@ -9,7 +9,8 @@ import os
 from datetime import datetime
 from backend.app.config import settings
 
-DB_FILE = os.path.join(os.path.dirname(settings.BASE_DIR), "onee_dr9_scada.db")
+# ONEE_DB_FILE permet d'isoler la base (tests de bout en bout, environnements de recette).
+DB_FILE = os.getenv("ONEE_DB_FILE") or os.path.join(os.path.dirname(settings.BASE_DIR), "onee_dr9_scada.db")
 
 def get_db_connection():
     conn = sqlite3.connect(DB_FILE, check_same_thread=False, timeout=30)
