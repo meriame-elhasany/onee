@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  scada-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onee-dr9-scada-platform
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+      - "8443:8443"
+      - "4840:4840" # Port OPC UA SCADA
+    volumes:
+      - ./data:/app/data
+      - ./certs:/app/certs
+      - ./backups:/app/backups
+    environment:
+      - ENVIRONMENT=production
+      - MARCHE_NUM=88/DR9/C/I/2026
+      - DATABASE_URL=sqlite:////app/data/onee_dr9_scada.db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

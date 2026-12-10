@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+# Base SQLite générée et peuplée au démarrage (init_db + seed_all)
+*.db
+*.db-wal
+*.db-shm
+# Certificats générés localement
+certs/*.pem
+certs/*.crt
+certs/*.key
+data/
+backups/

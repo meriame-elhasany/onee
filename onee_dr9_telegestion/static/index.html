@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ONEE DR9 - Télérelève et Télégestion (Marché 88/DR9/C/I/2026)</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-container">
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-badge">ONEE</div>
+      <div class="logo-text">
+        <h1>DR9 Eau SCADA</h1>
+        <p>Marché 88/DR9/C/I/2026</p>
+      </div>
+    </div>
+
+    <div class="sidebar-menu">
+      <div class="menu-section-title">Supervision & Mesures</div>
+      <a class="menu-item active" onclick="app.navigate('m1')">
+        <span>📊 M1 - Dashboard Global DR9</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m2')">
+        <span>💧 M2 - Télérelève Volumes</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m3')">
+        <span>⏱️ M3 - Pressions (0-16/25b)</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m4')">
+        <span>🧪 M4 - Qualité (Chlore/Turbi)</span>
+      </a>
+
+      <div class="menu-section-title">Exploitation SCADA</div>
+      <a class="menu-item" onclick="app.navigate('m5')">
+        <span>🔍 M5 - Détection Anomalies</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m6')">
+        <span>🚨 M6 - Alarmes & SMS</span>
+        <span class="badge badge-danger" id="badge-active-alarms">0</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m8')">
+        <span>🌐 M8 - Réseau & Double Flux</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m9')">
+        <span>🖥️ M9 - Postes de Contrôle</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m10')">
+        <span>🔀 M10 - Synoptiques & Masques</span>
+      </a>
+
+      <div class="menu-section-title">Parc & Maintenance</div>
+      <a class="menu-item" onclick="app.navigate('m7')">
+        <span>📦 M7 - Parc Dataloggers</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m12')">
+        <span>🔧 M12 - GMAO & SLAs</span>
+      </a>
+
+      <div class="menu-section-title">Pilotage Contractuel</div>
+      <a class="menu-item" onclick="app.navigate('m11')">
+        <span>📄 M11 - Rapports & Exports</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m13')">
+        <span>📑 M13 - Suivi Marché (12m)</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m14')">
+        <span>💰 M14 - BPDE (26 + 9 Prix)</span>
+      </a>
+
+      <div class="menu-section-title">Gouvernance & Sécurité</div>
+      <a class="menu-item" onclick="app.navigate('m15')">
+        <span>🎓 M15 - Formation (15 Agents)</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m16')">
+        <span>🛡️ M16 - HSE & Amiante-Ciment</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('m17')">
+        <span>🔒 M17 - Administration & Audit</span>
+      </a>
+
+      <div class="menu-section-title" style="color: #ec4899;">Démonstration CPS</div>
+      <a class="menu-item" onclick="app.openSimulationModal()" style="color: #ec4899; font-weight: 700;">
+        <span>⚡ Soutenance : Injecter Incident</span>
+        <span class="badge badge-demo">DÉMO</span>
+      </a>
+      <a class="menu-item" onclick="app.navigate('conformite')">
+        <span>✅ Conformité CPS 100%</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN WRAPPER -->
+  <div class="main-wrapper">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="market-badge">Marché N° 88/DR9/C/I/2026 - Lot 3 | Financement BAD - PDRAP</span>
+        <select id="sector-selector" class="form-input" style="width: 200px; padding: 4px 8px; font-size: 11px;" onchange="app.onSectorChange(this.value)">
+          <option value="DR9 Tanger">DR9 Tanger (Vue Globale)</option>
+          <option value="Secteur Tanger">Secteur Tanger</option>
+          <option value="Secteur Tétouan">Secteur Tétouan</option>
+          <option value="Secteur Larache">Secteur Larache</option>
+          <option value="Secteur Al Hoceima">Secteur Al Hoceima</option>
+        </select>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn btn-secondary btn-sm" onclick="app.launchTvKioskMode()">
+          📺 Mode TV 65" (16/7)
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="app.toggleTheme()">
+          🌓 Thème
+        </button>
+
+        <div class="user-pill">
+          <div class="user-avatar" id="user-avatar-initials">AD</div>
+          <div class="user-info">
+            <div class="user-name" id="user-display-name">Ing. Chef de Projet</div>
+            <div class="user-role" id="user-display-role">ADMINISTRATEUR (2FA Actif)</div>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary btn-sm" onclick="app.showLoginModal()">
+          🔑 Changer Profil
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN VIEWPORT -->
+    <main class="content-area" id="main-content">
+      <!-- Dynamic View Rendered by app.js -->
+    </main>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- TV KIOSK CONTAINER -->
+<div id="tv-kiosk-container" class="tv-kiosk-overlay" style="display: none;"></div>
+
+<!-- MODAL LOGIN & 2FA -->
+<div id="login-modal" class="modal-backdrop" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 style="font-size: 16px; font-weight: 700;">Authentification Sécurisée 2FA (Loi 09-08 / DGSSI)</h3>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('login-modal').style.display='none'">✕</button>
+    </div>
+
+    <div id="login-step-1">
+      <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; font-size: 11px; margin-bottom: 14px;">
+        💡 <strong>Sélection Rapide des 4 Rôles du CPS :</strong>
+        <div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="app.quickFillUser('admin')">1. Admin (DR9)</button>
+          <button class="btn btn-secondary btn-sm" onclick="app.quickFillUser('exploitant')">2. Exploitant (Tanger)</button>
+          <button class="btn btn-secondary btn-sm" onclick="app.quickFillUser('technicien')">3. Technicien (Tétouan)</button>
+          <button class="btn btn-secondary btn-sm" onclick="app.quickFillUser('direction')">4. Direction (DR9)</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Identifiant utilisateur</label>
+        <input type="text" id="login-username" class="form-input" value="admin">
+      </div>
+      <div class="form-group">
+        <label>Mot de passe</label>
+        <input type="password" id="login-password" class="form-input" value="Onee@2026!">
+      </div>
+      <button class="btn btn-primary" style="width: 100%; margin-top: 10px;" onclick="app.submitLoginStep1()">Continuer vers Validation 2FA →</button>
+    </div>
+
+    <div id="login-step-2" style="display: none;">
+      <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; padding: 10px; border-radius: 6px; font-size: 11px; margin-bottom: 14px;">
+        🔒 <strong>Double Facteur Obligatoire (TOTP RFC 6238) :</strong>
+        <p style="margin-top: 4px;">Saisissez le code de votre application d'authentification (Google Auth, FreeOTP) ou le code de secours.</p>
+        <p style="margin-top: 4px; color: #10b981; font-weight: 700;">Code démo rapide : 123456</p>
+      </div>
+
+      <div class="form-group">
+        <label>Code TOTP (6 chiffres)</label>
+        <input type="text" id="login-totp" class="form-input" placeholder="123456" maxlength="6" style="font-size: 18px; letter-spacing: 4px; text-align: center;">
+      </div>
+      <button class="btn btn-primary" style="width: 100%;" onclick="app.submitLoginStep2()">Valider l'Accès Sécurisé ✓</button>
+      
+      <div style="text-align: center; margin-top: 12px;">
+        <a href="#" style="font-size: 11px; color: var(--text-muted);" onclick="app.switchToBackupCode()">Utiliser un code de secours</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL INJECTION INCIDENTS (SOUTENANCE) -->
+<div id="simulation-modal" class="modal-backdrop" style="display: none;">
+  <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3 style="font-size: 16px; font-weight: 700; color: #ec4899;">⚡ Console d'Injection d'Incidents (Soutenance Marché 88)</h3>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('simulation-modal').style.display='none'">✕</button>
+    </div>
+
+    <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 14px;">
+      Exigence Section 8 CPS : permet de déclencher en temps réel chaque anomalie pour démontrer les mécanismes de détection, les alarmes, les SMS instantanés et la réconciliation.
+    </p>
+
+    <div class="form-group">
+      <label>Poste de comptage cible (24 sites configurables)</label>
+      <select id="sim-target-site" class="form-input"></select>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px;">
+      <button class="btn btn-danger btn-sm" onclick="app.triggerIncident('CASSE')">💥 Casse de conduite (Delta P + Surdébit)</button>
+      <button class="btn btn-warning btn-sm" onclick="app.triggerIncident('FUITE')">💧 Fuite Débit Nocturne (MNF)</button>
+      <button class="btn btn-danger btn-sm" onclick="app.triggerIncident('INDEX_RECULE')">🔄 Index qui recule (Anomalie)</button>
+      <button class="btn btn-danger btn-sm" onclick="app.triggerIncident('FRAUDE_COFFRET')">🚪 Effraction / Sabot Coffret</button>
+      <button class="btn btn-secondary btn-sm" onclick="app.triggerIncident('PERTE_GSM')">📡 Perte Signal GSM / Datalogger</button>
+      <button class="btn btn-warning btn-sm" onclick="app.triggerIncident('PILE_FAIBLE')">🔋 Pile lithium faible (&lt; 10%)</button>
+      <button class="btn btn-danger btn-sm" onclick="app.triggerIncident('SEUIL_QUALITE')">🧪 Dérive Qualité (Turbi/Chlore)</button>
+      <button class="btn btn-secondary btn-sm" onclick="app.triggerIncident('PANNE_FRONTAL')">⚙️ Panne d'un Frontal (Désynchro)</button>
+    </div>
+
+    <div style="margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+      <button class="btn btn-success" style="width: 100%;" onclick="app.triggerIncident('RESET_NOMINAL')">
+        ✓ Rétablir l'État Nominal sur Tous les Sites
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
