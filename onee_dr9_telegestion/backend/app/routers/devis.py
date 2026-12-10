@@ -8,7 +8,7 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
@@ -18,6 +18,11 @@ from backend.app.config import settings
 from backend.app.database import get_db_connection
 from backend.app.security import log_audit, verify_access_token
 from backend.app.services.email_service import EmailService, build_email_service_from_settings
+
+def _utc_now() -> datetime:
+    """Horodatage UTC naïf, au format déjà utilisé par le reste de la base."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 router = APIRouter(prefix="/api/devis", tags=["Demandes de devis"])
 
@@ -159,7 +164,7 @@ def creer_demande_devis(
         # Robot détecté : réponse identique, rien n'est enregistré ni envoyé.
         return {"id": None, "reference": None, "message": message}
 
-    now = datetime.utcnow()
+    now = _utc_now()
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(

@@ -9,12 +9,17 @@ import logging
 import re
 import smtplib
 import ssl
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.app.config import settings
 from backend.app.database import get_db_connection
+
+def _utc_now() -> datetime:
+    """Horodatage UTC naïf, au format déjà utilisé par le reste de la base."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 logger = logging.getLogger("onee.devis.email")
 
@@ -146,7 +151,7 @@ class EmailService:
             INSERT INTO email_logs (timestamp, devis_id, recipient, subject, kind, status, error)
             VALUES (?, ?, ?, ?, ?, ?, ?);
             """,
-            (datetime.utcnow().isoformat(), devis_id, str(message["To"]), str(message["Subject"]),
+            (_utc_now().isoformat(), devis_id, str(message["To"]), str(message["Subject"]),
              kind, "ECHEC" if error else "ENVOYE", error),
         )
         conn.commit()

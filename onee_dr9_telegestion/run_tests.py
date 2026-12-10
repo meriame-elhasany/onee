@@ -27,6 +27,15 @@ from backend.app.tests.test_integration import (
     test_audit_log_cryptographic_integrity
 )
 
+def run_devis_pytest_suite():
+    """Les tests du formulaire de devis utilisent des fixtures pytest (base isolée, client HTTP)."""
+    import pytest
+    tests_dir = os.path.join(current_dir, "backend", "app", "tests")
+    code = pytest.main(["-q", "-p", "no:warnings",
+                        os.path.join(tests_dir, "test_email_service.py"),
+                        os.path.join(tests_dir, "test_devis.py")])
+    assert code == 0, f"pytest a retourné le code {code}"
+
 def run_all_tests():
     print("======================================================================")
     print("  ONEE DR9 - SUITE DE TESTS AUTOMATISÉS (MARCHÉ 88/DR9/C/I/2026)")
@@ -46,6 +55,7 @@ def run_all_tests():
         ("Test Détection automatique de fraude coffret (Sabot d'intrusion)", test_detection_fraude_coffret),
         ("Test Passerelle SMS simulée avec pilote modem AT", test_sms_gateway_logging),
         ("Test Intégrité cryptographique SHA-256 du journal d'audit DGSSI", test_audit_log_cryptographic_integrity),
+        ("Test Formulaire de devis en ligne & notification e-mail (pytest)", run_devis_pytest_suite),
     ]
 
     success_count = 0

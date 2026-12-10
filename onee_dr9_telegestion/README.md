@@ -161,4 +161,38 @@ Pour valider l'ensemble des formules contractuelles et l'intégrité de la plate
 ```cmd
 python run_tests.py
 ```
-Résultat attendu : **12/12 tests avec succès (100 % PASS)**.
+Résultat attendu : **13/13 tests avec succès (100 % PASS)**, dont la suite pytest du formulaire de devis.
+
+Suite complète sous pytest :
+```bash
+python -m pytest backend/app/tests -q
+```
+
+---
+
+## 9. FORMULAIRE DE DEMANDE DE DEVIS EN LIGNE
+
+- **Page publique** : [http://localhost:8000/devis](http://localhost:8000/devis) (aucune connexion requise).
+- **Chaque demande** est enregistrée (table `devis_requests`, référence `DEV-AAAAMMJJ-NNNN`), tracée dans le journal d'audit, puis notifiée par **e-mail** au service destinataire. Chaque envoi est journalisé dans `email_logs`.
+- **Si le relais SMTP est indisponible**, la demande est conservée avec `email_status = ECHEC` ; l'e-mail peut être renvoyé depuis l'API.
+- **Protections** : validation serveur, champ piège anti-robots, limitation à 5 demandes / 10 min par adresse IP, neutralisation des injections d'en-têtes e-mail, consentement Loi 09-08 obligatoire.
+
+### Configuration (variables d'environnement)
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SMTP_HOST` | *(vide)* | Relais SMTP interne. **Vide = mode console** : aucun envoi réel, message journalisé seulement. |
+| `SMTP_PORT` | `587` | Port du relais |
+| `SMTP_USER` / `SMTP_PASSWORD` | *(vides)* | Identifiants (authentification omise si vide) |
+| `SMTP_STARTTLS` | `true` | Chiffrement STARTTLS |
+| `SMTP_TIMEOUT_SECONDS` | `10` | Délai maximal de connexion SMTP |
+| `DEVIS_FROM` | `devis-noreply@onee.local` | Expéditeur |
+| `DEVIS_TO` | `devis@onee.local` | Destinataire des demandes |
+| `DEVIS_ACCUSE_RECEPTION` | `false` | Envoyer un accusé de réception au demandeur |
+| `DEVIS_RATE_LIMIT` / `DEVIS_RATE_WINDOW_SECONDS` | `5` / `600` | Limitation de débit par IP |
+
+### API back-office (jeton Bearer, profils `ADMINISTRATEUR` ou `EXPLOITANT`)
+- `GET /api/devis?statut=NOUVEAU|TRAITE&limit=50` : liste des demandes
+- `POST /api/devis/{id}/renvoyer-email` : renvoi de la notification
+- `POST /api/devis/{id}/traiter` : marquer la demande comme traitée
+
+Preuves de développement piloté par les tests : [docs/tdd/formulaire-devis.tdd.md](docs/tdd/formulaire-devis.tdd.md).
