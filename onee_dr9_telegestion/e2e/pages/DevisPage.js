@@ -11,7 +11,7 @@ class DevisPage {
     this.secteur = page.getByLabel('Secteur / site concerné');
     this.description = page.getByLabel('Description du besoin');
     this.consentement = page.getByRole('checkbox');
-    this.honeypot = page.locator('#site_web');
+    this.honeypot = page.locator('#ref_dossier');
     this.submitButton = page.getByRole('button', { name: /Envoyer la demande|Envoi en cours/ });
     this.alert = page.locator('#devis-alert');
   }

@@ -6,8 +6,8 @@
   const form = document.getElementById('devis-form');
   const alertBox = document.getElementById('devis-alert');
   const submitBtn = document.getElementById('devis-submit');
-  const FIELDS = ['nom', 'societe', 'email', 'telephone', 'objet', 'secteur', 'description', 'site_web'];
-  const OPTIONAL = ['societe', 'telephone', 'secteur', 'site_web'];
+  const FIELDS = ['nom', 'societe', 'email', 'telephone', 'objet', 'secteur', 'description', 'ref_dossier'];
+  const OPTIONAL = ['societe', 'telephone', 'secteur', 'ref_dossier'];
 
   function showAlert(kind, text) {
     alertBox.hidden = false;

@@ -11,7 +11,7 @@ import smtplib
 import ssl
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from backend.app.config import settings
 from backend.app.database import get_db_connection
@@ -136,37 +136,50 @@ class EmailService:
         self.recipient = recipient
         self.accuse_reception = accuse_reception
 
-    def _deliver(self, message: EmailMessage, devis_id: Optional[int], kind: str) -> Optional[str]:
-        """Envoie un message et le journalise. Retourne l'erreur éventuelle (jamais levée)."""
+    def _deliver(self, build: Callable[[], EmailMessage], devis_id: Optional[int], kind: str,
+                 fallback_recipient: str) -> Optional[str]:
+        """Construit, envoie et journalise un message. Retourne l'erreur éventuelle (jamais levée).
+
+        Toute erreur (configuration d'adresse invalide, bogue du pilote, réseau) est
+        convertie en statut ECHEC : la demande ne doit jamais rester bloquée en EN_ATTENTE.
+        """
         error = None
+        recipient, subject = fallback_recipient, ""
         try:
+            message = build()
+            recipient, subject = str(message["To"]), str(message["Subject"])
             self.driver.send(message)
-        except (smtplib.SMTPException, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001 - toute erreur doit aboutir à un statut ECHEC journalisé
             error = f"{type(exc).__name__}: {exc}"
             logger.error("[EMAIL] Échec d'envoi %s (devis %s) : %s", kind, devis_id, error)
 
-        conn = get_db_connection()
-        conn.execute(
-            """
-            INSERT INTO email_logs (timestamp, devis_id, recipient, subject, kind, status, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
-            """,
-            (_utc_now().isoformat(), devis_id, str(message["To"]), str(message["Subject"]),
-             kind, "ECHEC" if error else "ENVOYE", error),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            conn = get_db_connection()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO email_logs (timestamp, devis_id, recipient, subject, kind, status, error)
+                    VALUES (?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (_utc_now().isoformat(), devis_id, recipient, subject,
+                     kind, "ECHEC" if error else "ENVOYE", error),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:  # noqa: BLE001 - le journal ne doit pas masquer le statut d'envoi
+            logger.exception("[EMAIL] Impossible de journaliser l'envoi %s (devis %s)", kind, devis_id)
         return error
 
     def send_devis_notification(self, devis: Dict[str, Any]) -> Dict[str, Any]:
         """Notifie le service interne ; le statut retourné ne dépend que de cette notification."""
         devis_id = devis.get("id")
-        error = self._deliver(build_devis_email(devis, self.sender, self.recipient),
-                              devis_id, "NOTIFICATION")
+        error = self._deliver(lambda: build_devis_email(devis, self.sender, self.recipient),
+                              devis_id, "NOTIFICATION", self.recipient)
 
         if self.accuse_reception and devis.get("email"):
-            self._deliver(build_accuse_reception_email(devis, self.sender),
-                          devis_id, "ACCUSE_RECEPTION")
+            self._deliver(lambda: build_accuse_reception_email(devis, self.sender),
+                          devis_id, "ACCUSE_RECEPTION", str(devis.get("email")))
 
         return {"status": "ECHEC" if error else "ENVOYE", "error": error}
 

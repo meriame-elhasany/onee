@@ -115,6 +115,8 @@ class Settings(BaseSettings):
     DEVIS_ACCUSE_RECEPTION: bool = os.getenv("DEVIS_ACCUSE_RECEPTION", "false").lower() in ("1", "true", "yes", "oui")
     DEVIS_RATE_LIMIT: int = int(os.getenv("DEVIS_RATE_LIMIT", "5"))
     DEVIS_RATE_WINDOW_SECONDS: int = int(os.getenv("DEVIS_RATE_WINDOW_SECONDS", "600"))
+    # IP des reverse proxys de confiance (séparées par des virgules). Vide = X-Forwarded-For ignoré.
+    DEVIS_TRUSTED_PROXIES: str = os.getenv("DEVIS_TRUSTED_PROXIES", "")
 
     # Chemins de données
     BASE_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -25,14 +25,12 @@ python run_local.py
 
 ### Option B : Lancement sous Linux / macOS
 ```bash
-chmod +x start.sh
-./start.sh
+pip install -r backend/requirements.txt
+python3 run_local.py
 ```
 
-### Option C : Lancement via Docker Compose
-```bash
-docker compose up --build
-```
+### Option C : Docker Compose (non disponible en l'état)
+`docker-compose.yml` est fourni, mais le `Dockerfile` (ainsi que `start.sh`) était corrompu dans l'archive d'origine et n'est pas présent dans le dépôt : `docker compose up --build` échouera tant qu'il n'aura pas été reconstitué.
 
 ---
 
@@ -189,6 +187,7 @@ python -m pytest backend/app/tests -q
 | `DEVIS_TO` | `devis@onee.local` | Destinataire des demandes |
 | `DEVIS_ACCUSE_RECEPTION` | `false` | Envoyer un accusé de réception au demandeur |
 | `DEVIS_RATE_LIMIT` / `DEVIS_RATE_WINDOW_SECONDS` | `5` / `600` | Limitation de débit par IP |
+| `DEVIS_TRUSTED_PROXIES` | *(vide)* | IP des reverse proxys de confiance (ex. `10.0.0.5,10.0.0.6`). **À renseigner si l'application est derrière un proxy** : l'IP réelle du visiteur est alors lue dans `X-Forwarded-For`. Vide : cet en-tête est ignoré (il est falsifiable). |
 
 ### API back-office (jeton Bearer, profils `ADMINISTRATEUR` ou `EXPLOITANT`)
 - `GET /api/devis?statut=NOUVEAU|TRAITE&limit=50` : liste des demandes

@@ -9,6 +9,7 @@ import base64
 import time
 import os
 import json
+import threading
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, Tuple
 from backend.app.config import settings
@@ -98,26 +99,38 @@ def verify_access_token(token: str) -> Optional[dict]:
         return None
 
 # Journal d'Audit Inviolable avec chaînage cryptographique SHA-256 (Loi 09-08 / DGSSI)
+_AUDIT_LOCK = threading.Lock()
+
 def log_audit(username: str, role: str, ip: str, action: str, module: str, status: str, details: str = ""):
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    # Récupérer le hash du dernier enregistrement
-    cursor.execute("SELECT current_hash FROM audit_log ORDER BY id DESC LIMIT 1;")
-    last_row = cursor.fetchone()
-    prev_hash = last_row["current_hash"] if last_row else "0000000000000000000000000000000000000000000000000000000000000000"
-    
-    now_iso = datetime.utcnow().isoformat()
-    raw_payload = f"{prev_hash}|{now_iso}|{username}|{role}|{ip}|{action}|{module}|{status}|{details}"
-    current_hash = hashlib.sha256(raw_payload.encode('utf-8')).hexdigest()
-    
-    cursor.execute("""
-    INSERT INTO audit_log (timestamp, username, role, ip_address, action, module, status, details, prev_hash, current_hash)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    """, (now_iso, username, role, ip, action, module, status, details, prev_hash, current_hash))
-    
-    conn.commit()
-    conn.close()
+    # Lecture du dernier hash + insertion atomiques : sans cela, deux écritures
+    # concurrentes reprennent le même prev_hash et rompent la chaîne.
+    # Verrou de processus (threads) + BEGIN IMMEDIATE (plusieurs processus/workers).
+    with _AUDIT_LOCK:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("BEGIN IMMEDIATE;")
+
+            # Récupérer le hash du dernier enregistrement
+            cursor.execute("SELECT current_hash FROM audit_log ORDER BY id DESC LIMIT 1;")
+            last_row = cursor.fetchone()
+            prev_hash = last_row["current_hash"] if last_row else "0000000000000000000000000000000000000000000000000000000000000000"
+
+            now_iso = datetime.utcnow().isoformat()
+            raw_payload = f"{prev_hash}|{now_iso}|{username}|{role}|{ip}|{action}|{module}|{status}|{details}"
+            current_hash = hashlib.sha256(raw_payload.encode('utf-8')).hexdigest()
+
+            cursor.execute("""
+            INSERT INTO audit_log (timestamp, username, role, ip_address, action, module, status, details, prev_hash, current_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """, (now_iso, username, role, ip, action, module, status, details, prev_hash, current_hash))
+
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 def verify_audit_log_integrity() -> Tuple[bool, int, str]:
     """Vérifie l'intégrité de la chaîne cryptographique du journal d'audit."""

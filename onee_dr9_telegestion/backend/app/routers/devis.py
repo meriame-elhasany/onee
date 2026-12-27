@@ -4,10 +4,12 @@ Formulaire public (POST /api/devis) + notification e-mail à chaque demande,
 back-office réservé aux profils ADMINISTRATEUR / EXPLOITANT.
 """
 
+import ipaddress
+import logging
 import re
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -24,26 +26,43 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+logger = logging.getLogger("onee.devis")
+
 router = APIRouter(prefix="/api/devis", tags=["Demandes de devis"])
 
 ROLES_BACK_OFFICE = {"ADMINISTRATEUR", "EXPLOITANT"}
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
 PHONE_RE = re.compile(r"^[+0-9 ().-]{6,25}$")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+# Texte multiligne : retours à la ligne et tabulations admis, autres caractères de contrôle refusés.
+MULTILINE_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 # =========================================================================
 # Limitation de débit (mémoire, par adresse IP)
 # =========================================================================
 class RateLimiter:
-    def __init__(self):
-        self._hits = defaultdict(deque)
-        self._lock = threading.Lock()
+    """Fenêtre glissante par clé (IP). Les clés inactives sont purgées périodiquement."""
 
-    def allow(self, key: str, limit: int, window_seconds: int) -> bool:
-        now = time.monotonic()
+    def __init__(self):
+        self._hits: Dict[str, deque] = {}
+        self._lock = threading.Lock()
+        self._last_sweep = None
+
+    def _sweep(self, now: float, window_seconds: int) -> None:
+        for key in [k for k, hits in self._hits.items() if not hits or now - hits[-1] >= window_seconds]:
+            del self._hits[key]
+        self._last_sweep = now
+
+    def allow(self, key: str, limit: int, window_seconds: int, now: Optional[float] = None) -> bool:
+        now = time.monotonic() if now is None else now
         with self._lock:
-            hits = self._hits[key]
+            if self._last_sweep is None:
+                self._last_sweep = now
+            elif now - self._last_sweep >= window_seconds:
+                self._sweep(now, window_seconds)
+
+            hits = self._hits.setdefault(key, deque())
             while hits and now - hits[0] >= window_seconds:
                 hits.popleft()
             if len(hits) >= limit:
@@ -51,12 +70,45 @@ class RateLimiter:
             hits.append(now)
             return True
 
+    def tracked_keys(self) -> int:
+        with self._lock:
+            return len(self._hits)
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._last_sweep = None
 
 
 rate_limiter = RateLimiter()
+
+
+def _trusted_proxies() -> set:
+    return {p.strip() for p in settings.DEVIS_TRUSTED_PROXIES.split(",") if p.strip()}
+
+
+def _valid_ip(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
+def client_ip(request: Request) -> str:
+    """IP du client. X-Forwarded-For n'est lu que si la connexion vient d'un proxy de confiance
+    (DEVIS_TRUSTED_PROXIES) : sinon l'en-tête est falsifiable et ignoré. La liste est lue de droite
+    à gauche en sautant les proxys de confiance ; une valeur invalide retombe sur l'IP du pair."""
+    peer = request.client.host if request.client else "inconnue"
+    trusted = _trusted_proxies()
+    if peer not in trusted:
+        return peer
+    forwarded = [ip.strip() for ip in request.headers.get("x-forwarded-for", "").split(",") if ip.strip()]
+    for candidate in reversed(forwarded):
+        if candidate in trusted:
+            continue
+        return candidate if _valid_ip(candidate) else peer
+    return peer
 
 
 # =========================================================================
@@ -73,9 +125,10 @@ class DevisCreate(BaseModel):
     secteur: Optional[str] = Field(None, max_length=80)
     description: str = Field(min_length=10, max_length=5000)
     consentement: bool
-    site_web: Optional[str] = Field(None, max_length=500)  # honeypot : doit rester vide
+    # Champ piège : invisible pour un humain, nom choisi pour ne pas être autorempli par les navigateurs.
+    ref_dossier: Optional[str] = Field(None, max_length=500)
 
-    @field_validator("societe", "telephone", "secteur", "site_web", mode="before")
+    @field_validator("societe", "telephone", "secteur", "ref_dossier", mode="before")
     @classmethod
     def vide_vers_none(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
@@ -85,6 +138,13 @@ class DevisCreate(BaseModel):
     def une_seule_ligne(cls, v):
         if v is not None and CONTROL_RE.search(v):
             raise ValueError("caractères de contrôle ou retours à la ligne interdits")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def description_sans_controle(cls, v):
+        if MULTILINE_CONTROL_RE.search(v):
+            raise ValueError("caractères de contrôle interdits dans la description")
         return v
 
     @field_validator("email")
@@ -155,13 +215,15 @@ def creer_demande_devis(
     background_tasks: BackgroundTasks,
     service: EmailService = Depends(get_email_service),
 ):
-    ip = request.client.host if request.client else "inconnue"
+    ip = client_ip(request)
     if not rate_limiter.allow(ip, settings.DEVIS_RATE_LIMIT, settings.DEVIS_RATE_WINDOW_SECONDS):
         raise HTTPException(status_code=429, detail="Trop de demandes. Merci de réessayer plus tard.")
 
     message = "Votre demande de devis a bien été enregistrée."
-    if data.site_web:
-        # Robot détecté : réponse identique, rien n'est enregistré ni envoyé.
+    if data.ref_dossier:
+        # Robot détecté : réponse identique, rien n'est enregistré ni envoyé. Journalisé pour
+        # repérer d'éventuels faux positifs (champ rempli par un vrai visiteur).
+        logger.warning("[DEVIS] Demande ignorée : champ piège rempli (ip=%s)", ip)
         return {"id": None, "reference": None, "message": message}
 
     now = _utc_now()
@@ -211,25 +273,27 @@ def lister_demandes_devis(
 @router.post("/{devis_id}/renvoyer-email")
 def renvoyer_email_devis(
     devis_id: int,
+    request: Request,
     user: Dict[str, Any] = Depends(require_back_office),
     service: EmailService = Depends(get_email_service),
 ):
     if not _fetch_devis(devis_id):
         raise HTTPException(status_code=404, detail="Demande de devis introuvable.")
     result = _notify_and_record(devis_id, service)
-    log_audit(user.get("sub", "?"), user.get("role", "?"), "127.0.0.1", "RENVOI_EMAIL_DEVIS", "DEVIS",
+    log_audit(user.get("sub", "?"), user.get("role", "?"), client_ip(request), "RENVOI_EMAIL_DEVIS", "DEVIS",
               "SUCCES" if result["status"] == "ENVOYE" else "ECHEC", f"devis_id={devis_id}")
     return {"id": devis_id, "email_status": result["status"], "email_error": result["error"]}
 
 
 @router.post("/{devis_id}/traiter")
-def traiter_demande_devis(devis_id: int, user: Dict[str, Any] = Depends(require_back_office)):
+def traiter_demande_devis(devis_id: int, request: Request,
+                          user: Dict[str, Any] = Depends(require_back_office)):
     if not _fetch_devis(devis_id):
         raise HTTPException(status_code=404, detail="Demande de devis introuvable.")
     conn = get_db_connection()
     conn.execute("UPDATE devis_requests SET statut = 'TRAITE' WHERE id = ?;", (devis_id,))
     conn.commit()
     conn.close()
-    log_audit(user.get("sub", "?"), user.get("role", "?"), "127.0.0.1", "TRAITEMENT_DEVIS", "DEVIS",
+    log_audit(user.get("sub", "?"), user.get("role", "?"), client_ip(request), "TRAITEMENT_DEVIS", "DEVIS",
               "SUCCES", f"devis_id={devis_id}")
     return {"id": devis_id, "statut": "TRAITE"}
