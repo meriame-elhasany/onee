@@ -134,7 +134,7 @@ def test_champ_obligatoire_manquant_422(client, champ):
 
 
 def test_honeypot_rempli_ignore_silencieusement(client, driver):
-    res = client.post("/api/devis", json=payload(site_web="http://spam.example"))
+    res = client.post("/api/devis", json=payload(ref_dossier="http://spam.example"))
 
     assert res.status_code == 201
     assert count_rows("devis_requests") == 0
@@ -247,4 +247,4 @@ def test_page_formulaire_servie(client):
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
     assert 'id="devis-form"' in res.text
-    assert 'name="site_web"' in res.text  # honeypot présent
+    assert 'name="ref_dossier"' in res.text  # honeypot présent
